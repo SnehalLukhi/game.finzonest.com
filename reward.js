@@ -1,8 +1,8 @@
 /**
- * auto-reward.js — UTM click-based (mobile only, no onload reward)
+ * auto-reward.js — UTM click-based (mobile only, onload + click reward)
  *
  * FLOW:
- *   UTM (utm_campign=allcountry) + mobile -> URL strip -> session flag
+ *   Any utm_* tag + mobile -> URL strip -> session flag -> onload rewarded ad
  *     -> user ke pehle 3-4 button/card clicks pe rewarded ad
  *   Desktop / non-UTM                     -> silent no-op
  */
@@ -12,9 +12,6 @@
 
   var rewardEnabled = true;
   if (!rewardEnabled) return;
-
-  var UTM_KEY = 'utm_campign';
-  var UTM_VAL = 'allcountry';
 
   // User ke pehle N clicks pe reward (page ke pehle N elements nahi)
   var MAX_REWARD_CLICKS = 4;
@@ -55,24 +52,22 @@ var ONLOAD_DELAY_MS = 1200;
     try {
       var url = new URL(window.location.href);
       var params = url.searchParams;
-      var utmVal = params.get(UTM_KEY);
+      var utmKeys = Array.from(params.keys()).filter(function (k) {
+        return k.toLowerCase().indexOf('utm_') === 0;
+      });
 
-      if (utmVal === UTM_VAL) {
+      if (utmKeys.length) {
         try {
           sessionStorage.setItem(SESSION_FLAG_KEY, '1');
         } catch (e) {}
 
-        var utmKeys = [
-          'utm_campign', 'utm_source', 'utm_medium',
-          'utm_campaign', 'utm_term', 'utm_content', 'utm_id'
-        ];
         utmKeys.forEach(function (k) { params.delete(k); });
         var cleanUrl =
           url.pathname +
           (params.toString() ? '?' + params.toString() : '') +
           url.hash;
         history.replaceState(null, document.title, cleanUrl);
-        dbg('UTM stripped from URL -> ACTIVE user', utmVal, '#88ff88');
+        dbg('UTM stripped from URL -> ACTIVE user', utmKeys.join(','), '#88ff88');
         return 'active';
       }
 
